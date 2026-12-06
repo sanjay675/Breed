@@ -1,97 +1,73 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Tripare AI — Dog Breed Explorer
 
-# Getting Started
+An offline-first React Native app for exploring dog breeds, filtering by group/size/coat/temperament, and viewing breed traits and attributed images.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Quick Start
 
-## Step 1: Start Metro
-
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
-
-To start the Metro dev server, run the following command from the root of your React Native project:
+Requirements: Node.js `>=22.11`, Xcode + CocoaPods for iOS, or Android Studio + an Android SDK for Android. The iOS project uses CocoaPods for React Native dependencies.
 
 ```sh
-# Using npm
-npm start
-
-# OR using Yarn
-yarn start
-```
-
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
-
-```sh
-# Using npm
-npm run android
-
-# OR using Yarn
-yarn android
-```
-
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
-```
-
-Then, and every time you update your native dependencies, run:
-
-```sh
-bundle exec pod install
-```
-
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
+npm install
+cp .env.example .env
 npm run ios
-
-# OR using Yarn
-yarn ios
+# or
+npm run android
 ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+The public Dog API requires no key. There are no required environment variables; `.env.example` is included so the setup command is consistent. For iOS, run `cd ios && pod install` after native dependency changes or if the CLI has not installed pods yet.
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+## Features
 
-## Step 3: Modify your app
+- Paginated discovery of Dog API v2 breeds and groups.
+- Offline-first normalized cache, background refresh, last-sync/offline indicators, and partial-failure messaging.
+- Debounced search by breed name and alternate names; multi-select group, size, coat, and temperament filters.
+- Grouped, virtualized breed list and typed detail navigation.
+- Overview, visual trait scales, and swipeable image gallery with author/license/source attribution.
+- On-demand image caching with a 4 MB per-image limit and 40 MB LRU cache cap.
+- Light/dark color schemes and screen-reader labels on key controls.
 
-Now that you have successfully run the app, let's make changes!
+## Architecture
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+`BreedProvider` hydrates a versioned AsyncStorage snapshot, exposes normalized records to the screens, and refreshes the API when online. The API client validates JSON:API responses, uses response pagination metadata, retries bounded requests, and streams pages into state. Screens render saved data while offline and report partial synchronization failures.
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+```mermaid
+flowchart LR
+  API[Dog API v2] --> Client[Normalize + paginate]
+  Client --> State[Context + Reducer]
+  Cache[(AsyncStorage)] --> State
+  State --> List[Grouped breed list]
+  State --> Detail[Breed details]
+  List --> Images[On-demand bounded image cache]
+  Detail --> Images
+  Network[NetInfo / AppState] --> State
+```
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
+See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the data flow and persistence schema, and [docs/DECISIONS.md](./docs/DECISIONS.md) for state, database, sync, and payload-rich row decisions.
 
-## Congratulations! :tada:
+## Performance and screenshots
 
-You've successfully run and modified your React Native App. :partying_face:
+`SectionList` windowing, small row batches, memoized filtering/grouping, and thumbnail-only list rows limit mounted payload and image decoding. The 283 breed count is not the only performance concern: each source record has nested traits, coat/origin data, and potentially nine images with multiple variants. See [docs/DECISIONS.md](./docs/DECISIONS.md) and [docs/PERFORMANCE.md](./docs/PERFORMANCE.md).
 
-### Now what?
+The locally generated iOS release JavaScript bundle is **1,252,155 bytes (about 1.19 MiB)**, with 13 copied assets occupying about 52 KB on disk. Debug builds succeeded for iOS Simulator and Android. A manual launch/sync smoke test on iPhone 17 Pro (iOS 26.5) showed all 283 breeds and list thumbnails. Native app bundle size, launch latency, sustained FPS, and memory usage have **not yet been measured**. The profiling document contains the measurement procedure and fields to fill in.
 
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
+Verified light-mode list screenshot:
 
-# Troubleshooting
+![Breed list in light mode](./docs/screenshots/breed-list-light.png)
 
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
+Additional requested captures are pending (dark-mode list, filters applied, detail traits/gallery, and offline banner).
 
-# Learn More
+- Breed list in light mode and dark mode.
+- A list with filters applied.
+- Breed details showing visual traits and gallery attribution.
+- Offline banner with previously cached breeds.
 
-To learn more about React Native, take a look at the following resources:
+## Development
 
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+```sh
+npm test
+npm run typecheck
+npm run lint
+```
+
+Tests cover API normalization, invalid record handling, and pagination metadata. Native builds require the platform toolchains described in Quick Start.
+# Breed
